@@ -1,0 +1,30 @@
+[
+ {
+  "id": "ALR-1",
+  "title": "Hidden encoded PowerShell",
+  "host": "WS-ANNA",
+  "time": "2026-11-20T09:03:07Z",
+  "observed": "powershell.exe -nop -w hidden -enc ... started by wscript.exe"
+ },
+ {
+  "id": "ALR-2",
+  "title": "Service account network logon",
+  "host": "SRV-FILES",
+  "time": "2026-11-20T10:12:30Z",
+  "observed": "4624 LogonType 3 by svc-sync"
+ },
+ {
+  "id": "ALR-3",
+  "title": "Service account network logon",
+  "host": "SRV-FILES",
+  "time": "2026-11-20T01:00:05Z",
+  "observed": "4624 LogonType 3 by svc-sync"
+ },
+ {
+  "id": "ALR-4",
+  "title": "PowerShell with execution policy bypass",
+  "host": "WS-BOB",
+  "time": "2026-11-20T08:59:01Z",
+  "observed": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\\ProgramData\\IT\\inventory.ps1"
+ }
+]

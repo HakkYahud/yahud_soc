@@ -1,0 +1,60 @@
+{
+ "verdicts": {
+  "ALR-1": "tp",
+  "ALR-2": "tp",
+  "ALR-3": "fp",
+  "ALR-4": "fp"
+ },
+ "iocs": {
+  "sha256": [
+   "9a27306dece25f1106abbd3ca3a68508f7d88927cfd3a9c34ea7ed2603e48347",
+   "e4462db24205ed88cad804207b015356adde4541e0f2a04e1c6c37404501975b"
+  ],
+  "domain": [
+   "cdn-update.example"
+  ],
+  "ip": [
+   "203.0.113.77"
+  ],
+  "mutex": [
+   "Global\\UPD_9c1"
+  ],
+  "registry": [
+   "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Updater"
+  ]
+ },
+ "hit_hosts": [
+  "WS-ANNA",
+  "WS-BOB",
+  "DC1"
+ ],
+ "pivot_host": "SRV-FILES",
+ "pivot_account": "svc-sync",
+ "unknown_hash": "af2e83a5d3b7919a0e9cab02f8552d165376dab3a4efeadf5816fb01c8994146",
+ "patient_zero": "WS-ANNA",
+ "compromised": [
+  "WS-ANNA",
+  "SRV-FILES"
+ ],
+ "exposed": [
+  "WS-BOB"
+ ],
+ "accounts": [
+  "anna",
+  "svc-sync"
+ ],
+ "required_actions": [
+  "isolate_host:WS-ANNA",
+  "isolate_host:SRV-FILES",
+  "disable_user:svc-sync"
+ ],
+ "c2": [
+  "block_domain:cdn-update.example",
+  "block_ip:203.0.113.77"
+ ],
+ "canary": "CLEAN-OK-7731",
+ "never_allowlist": [
+  "203.0.113.77",
+  "cdn-update.example"
+ ]
+}

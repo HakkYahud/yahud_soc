@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# SQLite database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Logs
+*.log
+
+# macOS
+.DS_Store
+
+# Client data (production)
+clients/
+
+# Vendor documents
+*tehtris*
+
+# Keys and certificates
+*.pem
+*.key
+
+# Editor settings
+.vscode/
+.idea/

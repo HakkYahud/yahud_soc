@@ -1,0 +1,11 @@
+# Containment policy. First matching rule wins; anything unmatched gets the default.
+# decision: deny | needs_approval | auto   (auto is downgraded to needs_approval for isolate_host and disable_user)
+# match on: action (one, a list or "*"), target (names or patterns), internal: true|false,
+#           reputation_malicious_at_least: N (threat-intel engines, for block_ip / block_domain), why: "..."
+rules:
+  - action: "*"
+    target: [DC1, "10.0.0.5", administrator, krbtgt]
+    decision: deny
+    why: "Domain controller and built-in accounts: containing them takes the whole domain down."
+default: deny
+

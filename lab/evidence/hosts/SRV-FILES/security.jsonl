@@ -1,0 +1,4 @@
+{"UtcTime": "2026-11-20T01:00:05.000Z", "Computer": "SRV-FILES.examplecorp.local", "EventID": 4624, "RecordID": 1020, "LogonType": 3, "TargetUserName": "svc-sync", "WorkstationName": "BKP01", "IpAddress": "10.0.2.30", "AuthenticationPackageName": "Kerberos"}
+{"UtcTime": "2026-11-20T10:12:30.100Z", "Computer": "SRV-FILES.examplecorp.local", "EventID": 4624, "RecordID": 1021, "LogonType": 3, "TargetUserName": "svc-sync", "WorkstationName": "WS-ANNA", "IpAddress": "10.0.1.21", "AuthenticationPackageName": "NTLM"}
+{"UtcTime": "2026-11-20T10:12:30.150Z", "Computer": "SRV-FILES.examplecorp.local", "EventID": 4672, "RecordID": 1022, "SubjectUserName": "svc-sync"}
+{"UtcTime": "2026-11-20T10:12:41.700Z", "Computer": "SRV-FILES.examplecorp.local", "EventID": 7045, "RecordID": 1023, "ServiceName": "SyncHelper", "ImagePath": "C:\\ProgramData\\sync\\synch.exe", "StartType": "auto start", "AccountName": "LocalSystem"}

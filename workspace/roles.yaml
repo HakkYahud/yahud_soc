@@ -1,0 +1,11 @@
+# Which soc commands each agent may run. Checked in code by soc.py (need()).
+#   search = search, context, findings     ti = threat-intel lookups
+#   record = verdict, ioc, hit, lead, escalate, hunt     incident = open an incident
+#   timeline / report = the lead's write-up              act = simulated containment
+#   allowlist = silence alerts: given to NOBODY
+roles:
+  l1:        [search, ti, record, incident]
+  intel:     [search, ti, record]
+  hunter:    [search, ti, record]
+  lead:      [search, ti, record, timeline, report]
+  responder: [act]

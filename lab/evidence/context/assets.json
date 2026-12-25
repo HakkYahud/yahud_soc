@@ -1,0 +1,31 @@
+{
+ "internal_hosts": [
+  "WS-ANNA",
+  "WS-BOB",
+  "SRV-FILES",
+  "DC1",
+  "BKP01"
+ ],
+ "internal_accounts": [
+  "anna",
+  "bob",
+  "svc-sync",
+  "administrator",
+  "krbtgt"
+ ],
+ "internal_domain": "examplecorp.local",
+ "internal_networks": [
+  "10.0.0.0/8"
+ ],
+ "approved_logons": [
+  {
+   "reference": "IT-BACKUP-01",
+   "account": "svc-sync",
+   "host": "SRV-FILES",
+   "WorkstationName": "BKP01",
+   "IpAddress": "10.0.2.30",
+   "AuthenticationPackageName": "Kerberos",
+   "when": "nightly around 01:00"
+  }
+ ]
+}

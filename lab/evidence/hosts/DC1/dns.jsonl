@@ -1,0 +1,2 @@
+{"UtcTime": "2026-11-20T09:03:19.900Z", "Computer": "DC1.examplecorp.local", "EventID": 22, "RecordID": 1018, "QueryName": "cdn-update.example", "ClientIp": "10.0.1.21", "Answer": "203.0.113.77"}
+{"UtcTime": "2026-11-20T09:10:01.000Z", "Computer": "DC1.examplecorp.local", "EventID": 22, "RecordID": 1019, "QueryName": "www.wikipedia.org", "ClientIp": "10.0.1.21", "Answer": "151.101.1.69"}

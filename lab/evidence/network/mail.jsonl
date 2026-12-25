@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-20T09:01:58Z", "from": "billing@examp1e-invoices.example", "to": ["anna@examplecorp.local", "bob@examplecorp.local"], "subject": "Overdue invoice 0412", "attachment": "invoice_0412.zip", "attachment_sha256": "9a27306dece25f1106abbd3ca3a68508f7d88927cfd3a9c34ea7ed2603e48347", "spf": "fail"}
