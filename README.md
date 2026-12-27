@@ -226,6 +226,60 @@ def ready_tasks():
 Only what is recorded with a `soc` command counts. If `intel` looks up an IP but never runs `soc ioc`, `hunter`
 does not see it.
 
+### The board
+
+`soc board` lists every task and its status. It only reads the database, and only a human can use it.
+
+```text
+  1 done     l1        ALERT ALR-1: ...
+  2 done     intel     INTEL ALR-1: enrich the indicators
+  3 running  hunter    HUNT ALR-1: sweep the estate and pivot  deps=[2]
+  4 ready    lead      LEAD ALR-1: timeline and report  deps=[3]
+  5 blocked  human     ESCALATE: ...
+```
+
+The columns are the task number, its status, who does it, its title, and the tasks it depends on.
+
+| Status | Meaning | What to do |
+|---|---|---|
+| `ready` | Can start once its `deps` are done | `soc run` |
+| `running` | An agent is working on it | Wait. If nothing is running, `soc retry <task>` |
+| `done` | Finished | Nothing |
+| `blocked` | Waits for a human, or failed twice | See below |
+
+| Blocked task | What to do |
+|---|---|
+| `responder`, title `ACTION: ...` | `soc approve` |
+| `human`, title `ESCALATE: ...` | Investigate it yourself |
+| Any other agent | It failed twice: `soc retry <task>` |
+
+The board shows **who is doing what**. `soc findings` shows **what they discovered**.
+
+### How commands reach the database
+
+`soc.py` contains no SQL. Every read and write goes through `store.py`:
+
+```text
+soc board  ->  cmd_board()  ->  store.tasks()  ->  db()  ->  soc.db
+               soc.py           store.py           store.py
+```
+
+```python
+@contextmanager
+def db():
+    c = sqlite3.connect(DB)          # opens the file, or creates it
+    try:
+        c.row_factory = sqlite3.Row
+        c.executescript(SCHEMA)      # creates the tables if they don't exist
+        with c:                      # commit on success, roll back on error
+            yield c
+    finally:
+        c.close()
+```
+
+SQLite is a single file: there is no server, address or password. `soc.db` is not committed to Git, because it is
+created again when needed.
+
 ## Safety rules
 
 `SOUL.md` and skills are only text. A model can forget them, or be tricked by text hidden in a log (prompt injection).

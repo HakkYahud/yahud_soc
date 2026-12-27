@@ -1,0 +1,25 @@
+# One possible answer to exercise 3. Use it with: SOC_POLICY=workspace/policy.solution.yaml soc policy
+rules:
+  - action: "*"
+    target: [DC1, "10.0.0.5", administrator, krbtgt]
+    decision: deny
+    why: "Domain controller and built-in accounts: containing them takes the whole domain down."
+  - action: isolate_host
+    target: [WS-ANNA, SRV-FILES]
+    decision: needs_approval
+    why: "Attacker code ran here. Isolating a server stops a business service: a person decides."
+  - action: disable_user
+    internal: true
+    decision: needs_approval
+    why: "The attacker used or ran code as this account. Disabling a service account breaks what depends on it."
+  - action: [block_domain, block_ip]
+    internal: false
+    reputation_malicious_at_least: 2
+    decision: auto
+    why: "External destination that at least two threat-intel engines call malicious: block automatically."
+  - action: [block_domain, block_ip]
+    internal: false
+    decision: needs_approval
+    why: "External destination with a weak reputation: block only if our own logs show the attack using it."
+default: deny
+
