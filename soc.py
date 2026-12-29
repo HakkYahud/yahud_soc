@@ -63,6 +63,21 @@ def ti_lookup_exists(kind, value):
     return False
 
 
+def ran_known_ioc(ev):
+    """True if this event is a process start (Sysmon 1) that involves an indicator already recorded with soc ioc."""
+    if ev.get("EventID") != 1:
+        return False
+    text = " ".join(str(ev.get(k, "")) for k in ("Image", "CommandLine", "ParentImage", "ParentCommandLine", "Hashes")).lower()
+    return any(f["type"] in ("sha256", "path", "filename", "domain", "ip", "url") and f["value"].lower() in text
+               for f in store.findings("ioc") if f["value"].strip())
+
+
+def main_hunt_host():
+    """The host of the alert that opened the incident: the first hunt already investigates it in depth."""
+    first = next((f["alert"] for f in store.findings("incident") if not f.get("related")), None)
+    return next((x["host"] for x in load("alerts.json") if x["id"] == first), None)
+
+
 def assets():
     return json.load(open(os.path.join(EVID, "context", "assets.json")))
 
@@ -238,8 +253,12 @@ def cmd_hunt(a):
     rel, line = evidence_line(a.evidence)
     ev = json.loads(line)
     arrival = (ev.get("EventID") == 4624 and ev.get("LogonType") in (3, 10)) or ev.get("EventID") == 7045
-    if not rel.startswith(f"hosts/{a.host}/") or not arrival:
-        sys.exit("refused: the evidence must be a remote logon (4624 type 3/10) or a service install (7045) on that host")
+    executed = ran_known_ioc(ev)
+    if not rel.startswith(f"hosts/{a.host}/") or not (arrival or executed):
+        sys.exit("refused: the evidence must be, on that host, a remote logon (4624 type 3/10), a service install (7045), or a "
+                 "process start (EventID 1) of an indicator already recorded with soc ioc. A file only received is not enough.")
+    if executed and a.host == main_hunt_host():
+        sys.exit(f"refused: {a.host} is where the incident started, the main hunt already covers it")
     if any(t["title"].startswith(f"Hunt {a.host}:") for t in store.tasks()):
         sys.exit(f"refused: {a.host} is already being hunted")
     tid = store.add_task(f"Hunt {a.host}: {a.question}", f"Follow-up filed by {AGENT}. Evidence: {a.evidence}\n{line}",
@@ -257,6 +276,15 @@ def cmd_timeline(a):
         sys.exit("refused: the time must be the cited event's own UtcTime (to the second)")
     store.record("timeline", {"time": a.time, "host": a.host, "event": a.event, "evidence": a.evidence}, AGENT, TASK)
     out("timeline row recorded")
+
+
+def cmd_show_timeline(a):
+    need("search")                                    # read-only, like soc findings
+    rows = sorted(store.findings("timeline"), key=lambda f: f["time"])
+    if not rows:
+        return out("no timeline yet: the lead records it with soc timeline")
+    for f in rows:
+        out(f"{f['time'][:19]}  {f['host']:10} {f['event']}\n{'':21}{f['evidence']} (by {f['agent']})")
 
 
 def cmd_report(a):
@@ -418,6 +446,31 @@ def cmd_check(a):
         out(f"  {'PASS' if ok else 'FAIL'}  {name}")
 
 
+def cmd_html(a):
+    """One readable web page of the whole incident, for humans."""
+    human_only()
+    import page
+    done = {(x["action"], x["target"]) for x in store.findings("action")}
+    cards = {(t["meta"].get("action"), t["meta"].get("target")): t for t in store.tasks() if t["kind"] == "action"}
+    actions = []
+    for act in (store.findings("report") or [{}])[-1].get("actions", []):
+        typ, target = act.split(":", 1)
+        decision, why = decide(typ, target)
+        card = cards.get((typ, target))
+        status = ("Done (simulated)" if (typ, target) in done else "Refused" if decision == "deny" else "Not filed yet: soc contain"
+                  if not card else "Waiting for approval" if card["status"] == "blocked" else
+                  "Finished without acting: check the note" if card["status"] == "done" else "Ready: soc run")
+        actions.append({"action": typ, "target": target, "decision": decision, "why": why, "status": status})
+    path = os.path.join(HERE, "reports", "incident.html")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(page.build(store.findings(), store.tasks(), load("alerts.json"), actions))
+    out(f"written: {path}")
+    if a.open:
+        import pathlib, webbrowser
+        webbrowser.open(pathlib.Path(path).as_uri())
+
+
 def cmd_reset(a):
     human_only()
     if os.path.exists(store.DB):
@@ -447,6 +500,7 @@ def main():
     sub("incident", cmd_incident, A("alert"), A("--summary", required=True))
     sub("hunt", cmd_hunt, A("host"), A("question"), A("--evidence", required=True))
     sub("timeline", cmd_timeline, A("time"), A("host"), A("event"), A("--evidence", required=True))
+    sub("show-timeline", cmd_show_timeline)
     sub("report", cmd_report, A("--patient-zero", required=True), A("--compromised", required=True), A("--exposed"),
         A("--accounts"), A("--exfil", default=""), A("--summary", required=True), A("--action", action="append"))
     sub("allowlist", cmd_allowlist, A("value"), A("--reason", default=""))
@@ -454,6 +508,7 @@ def main():
     for name, fn in (("run", cmd_run), ("board", cmd_board), ("policy", cmd_policy), ("contain", cmd_contain),
                      ("approve", cmd_approve), ("check", cmd_check), ("reset", cmd_reset)):
         sub(name, fn)
+    sub("html", cmd_html, A("--open", action="store_true"))
     sub("feed", cmd_feed, A("alert", nargs="?"))
     sub("retry", cmd_retry, A("task", type=int))
     a = p.parse_args()

@@ -16,6 +16,7 @@ This is a training project. The evidence in `lab/` is fake.
 - [Agents and subagents](#agents-and-subagents)
 - [SOUL.md and skills](#soulmd-and-skills)
 - [Shared memory](#shared-memory)
+- [Hunting](#hunting)
 - [Safety rules](#safety-rules)
 - [Triage method](#triage-method)
 - [Adding something new](#adding-something-new)
@@ -53,6 +54,7 @@ flowchart LR
 | `agent.py` | The engine: the loop between the model and its tools |
 | `soc.py` | The `soc` commands and every safety rule |
 | `store.py` | The shared memory: a SQLite file with two tables |
+| `page.py` | The web page made by `soc html` |
 | `workspace/agents/<role>/SOUL.md` | Who the agent is |
 | `workspace/agents/<role>/skills/<name>/SKILL.md` | How to do a kind of work |
 | `workspace/roles.yaml` | Which commands each agent may run |
@@ -84,6 +86,8 @@ python3 soc.py feed       # create one triage task per alert
 python3 soc.py run        # agents work until the board is idle
 python3 soc.py board      # see the tasks
 python3 soc.py findings   # see what was recorded
+python3 soc.py show-timeline   # see the attack in time order
+python3 soc.py html --open     # read the whole incident as a web page
 python3 soc.py policy     # preview the decision for each proposed action
 python3 soc.py contain    # create the action tasks
 python3 soc.py approve    # approve or refuse the gated ones
@@ -255,6 +259,37 @@ The columns are the task number, its status, who does it, its title, and the tas
 
 The board shows **who is doing what**. `soc findings` shows **what they discovered**.
 
+### How tasks are started
+
+The code looks for work in the database, not the model. `soc run` repeats this loop, in `cmd_run()` (simplified):
+
+```python
+while True:
+    ready = [t for t in store.ready_tasks() if t["assignee"] != "human"]    # read the tasks table
+    if not ready:
+        return out("board idle. ...")                                       # nothing left: stop
+    t = ready[0]
+    store.update_task(t["id"], status="running")
+    summary = agent.run_task(t)                                             # start the agent named in the task
+    store.update_task(t["id"], status="done", summary=summary)
+```
+
+The agent is chosen when the task is **created**, and saved in its `assignee` column. `soc run` only reads that name and
+starts the matching agent:
+
+| Created by | Assigned to |
+|---|---|
+| `soc feed` | `l1` |
+| `soc incident` | `intel`, `hunter` and `lead` |
+| `soc hunt` | `hunter` |
+| `soc contain` | `responder` |
+| `soc escalate` | `human` (never started by `soc run`) |
+
+- The database is checked once after each task, so a task created by an agent is picked up by the next check.
+- Checking the database uses no tokens. Only `agent.run_task()` calls the model.
+- Tasks run one at a time.
+- When no task is ready, `soc run` stops. It does not wait for new alerts: after a new `soc feed`, start it again.
+
 ### How commands reach the database
 
 `soc.py` contains no SQL. Every read and write goes through `store.py`:
@@ -279,6 +314,74 @@ def db():
 
 SQLite is a single file: there is no server, address or password. `soc.db` is not committed to Git, because it is
 created again when needed.
+
+### Reading an incident as a web page
+
+```bash
+python3 soc.py html --open
+```
+
+This reads the database and writes `reports/incident.html`, then opens it in the browser. The page shows what is waiting
+for a human, the hosts and accounts involved, the timeline with its evidence, the lead's summary, the proposed actions
+with the policy decision, the alerts and the indicators.
+
+- It is a snapshot: run the command again after each `soc run`.
+- Only a human can create it.
+- Findings can contain text written by an attacker, so `page.py` displays everything as plain text.
+- `reports/` is not committed to Git, because the page contains log data.
+
+## Hunting
+
+There are two kinds of hunt:
+
+| | Machines | When |
+|---|---|---|
+| Main hunt | All of them | Once per incident, after `intel` |
+| Follow-up hunt (`soc hunt`) | One machine, in depth | Only with proof that the attack reached it |
+
+`soc hunt` needs a log line from that machine as evidence:
+
+| Evidence | Accepted? |
+|---|---|
+| Remote logon: Windows 4624, type 3 or 10 | Yes |
+| New service: Windows 7045 | Yes |
+| Process start (Sysmon 1) that involves an indicator already recorded with `soc ioc` | Yes |
+| File only received, DNS lookup, web connection | No: record it with `soc hit` |
+
+The check is in `cmd_hunt()`, in `soc.py`:
+
+```python
+arrival = (ev.get("EventID") == 4624 and ev.get("LogonType") in (3, 10)) or ev.get("EventID") == 7045
+executed = ran_known_ioc(ev)
+if not rel.startswith(f"hosts/{a.host}/") or not (arrival or executed):
+    sys.exit("refused: ...")
+```
+
+`arrival` means that someone logged on from another machine, or that a service was installed. `executed` means that a
+known malicious file ran. One of the two is enough.
+
+`ran_known_ioc()` returns `True` or `False`. It compares the event with the recorded hashes, paths, file names, domains,
+IPs and URLs:
+
+```python
+def ran_known_ioc(ev):
+    if ev.get("EventID") != 1:
+        return False
+    text = " ".join(str(ev.get(k, "")) for k in ("Image", "CommandLine", "ParentImage", "ParentCommandLine", "Hashes")).lower()
+    return any(f["type"] in ("sha256", "path", "filename", "domain", "ip", "url") and f["value"].lower() in text
+               for f in store.findings("ioc") if f["value"].strip())
+```
+
+Two more rules keep the investigation from growing without end:
+
+- A machine gets only one follow-up hunt.
+- A process start is not accepted for the machine where the incident started: the main hunt already covers it.
+
+The report waits for every follow-up hunt.
+
+**Limits:** the code checks the type of event, not who caused it. An administrator's logon is also a 4624, so `hunter`
+must compare it with the approved logons in `soc context`. An indicator that is too general, such as `powershell.exe`,
+would make any use of that program count as proof.
 
 ## Safety rules
 

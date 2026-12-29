@@ -31,4 +31,7 @@ Don't wait for an IOC to show you: the next host often holds none of the known i
    `soc ioc sha256 <SHA256> --source "<file:line>"` and `soc escalate <SHA256> --why "<unknown to TI; where; what to analyse>"`.
 7. Record hits on the new host for everything the second stage did (connections, files, processes).
 8. File one follow-up for the new host: `soc hunt <HOST> "<question to test>" --evidence "<file:line of the 4624 or 7045>"`.
+   Also file one for any other host where a malicious file RAN, even without a remote logon: cite its process start
+   (EventID 1). The file, hash or path must already be recorded with `soc ioc`. A file only received does not qualify:
+   record it as a hit.
 9. Before finishing, run `soc findings` and record anything you found but did not save. Then call complete.

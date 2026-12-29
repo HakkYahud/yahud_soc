@@ -65,6 +65,21 @@ def make_client():
     return OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ["LLM_API_KEY"])
 
 
+def save_transcript(role, task, messages):
+    """Write the whole conversation to transcripts/task-<id>-<role>-try<n>.md, so a human can review it."""
+    folder = os.path.join(HERE, "transcripts")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, f"task-{task['id']}-{role}-try{task.get('failures', 0) + 1}.md")
+    with open(path, "w", encoding="utf-8") as f:
+        for m in messages:
+            f.write(f"\n===== {m['role'].upper()} =====\n")
+            if m.get("reasoning_content"):
+                f.write(f"[thinking] {m['reasoning_content']}\n")
+            f.write((m.get("content") or "") + "\n")
+            for c in m.get("tool_calls", []):
+                f.write(f"-> {c['function']['name']} {c['function']['arguments']}\n")
+
+
 def run_task(task, client=None):
     role, client = task["assignee"], client or make_client()
     sk = skills(role)
@@ -78,6 +93,9 @@ def run_task(task, client=None):
         messages.append({"role": "assistant", "content": msg.content or "",
                          **({"tool_calls": [{"id": c.id, "type": "function", "function": {
                              "name": c.function.name, "arguments": c.function.arguments}} for c in calls]} if calls else {})})
+        if getattr(msg, "reasoning_content", None) is not None:      # DeepSeek needs its thinking sent back
+            messages[-1]["reasoning_content"] = msg.reasoning_content
+        save_transcript(role, task, messages)
         if not calls:      # the model answered in prose: push it back to its tools
             messages.append({"role": "user", "content": "Use your tools. Call complete when you are finished."})
             continue

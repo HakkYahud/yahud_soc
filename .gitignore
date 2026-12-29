@@ -33,3 +33,9 @@ clients/
 # Editor settings
 .vscode/
 .idea/
+
+# Agent conversations (contain the logs they read)
+transcripts/
+
+# Pages made by soc html
+reports/
